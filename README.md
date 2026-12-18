@@ -38,7 +38,8 @@ Add any RSS or Atom feed with a name and its address. Untick a feed to hide it f
 
 Click the gear or right-click the ribbon for:
 
-- **Position:** Top or Bottom of the screen, or Free: wherever you drag it. Dropped near the top or bottom edge, it docks there.
+- **Position:** Top or Bottom of the screen, or Free: wherever you drag it. Dropped near the top or bottom edge, it docks there. Each docked position also sets the side the ribbon folds to: left or right.
+- **Fold:** the arrow next to the gear folds the ribbon into a small tab with its mark, name and buttons, at the chosen side. Docked, it keeps its screen strip, so windows stay clear of it. The same arrow unfolds it.
 - **Keep other windows clear:** when docked, maximised windows stop at the ribbon instead of sliding under it.
 - **Text size:** Small, Normal, Large, Larger or Largest. The ribbon grows with the text.
 - **Theme:** Default, Darcula, Dark Modern, Dracula, Nord, Catppuccin Mocha, Solarized Light. The same themes as [LaunchWick](https://github.com/AntreasKouloumis/LaunchWick).

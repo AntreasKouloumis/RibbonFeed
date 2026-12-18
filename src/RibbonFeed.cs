@@ -97,10 +97,19 @@ namespace RibbonFeed
         const uint AbmNew = 0, AbmRemove = 1, AbmQueryPos = 2, AbmSetPos = 3;
         public const uint EdgeTop = 1, EdgeBottom = 3;
         public const int PosChanged = 1;
+        public const int FullScreenApp = 2;
 
         public static void DpiAware() { try { SetProcessDPIAware(); } catch { } }
 
         public static void Drag(Form form) { try { ReleaseCapture(); SendMessage(form.Handle, 0xA1, 2, 0); } catch { } }
+
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hWnd, int attribute, ref int value, int size);
+
+        // Windows 11 rounds the window and draws its thin border, as it does for LaunchWick; square when docked to an edge
+        public static void Corners(IntPtr handle, bool round)
+        {
+            try { int corner = round ? 2 : 1; DwmSetWindowAttribute(handle, 33, ref corner, 4); } catch { }
+        }
 
         static AppBarData Data(IntPtr window, uint callback)
         {
@@ -208,7 +217,7 @@ namespace RibbonFeed
 
     static class Glyph
     {
-        public const string Settings = "\uE713", Close = "\uE8BB";
+        public const string Settings = "\uE713", Close = "\uE8BB", Left = "\uE76B", Right = "\uE76C";
     }
 
     // Menus in the theme colours
@@ -537,6 +546,8 @@ namespace RibbonFeed
         public List<Feed> Feeds = Feed.Standard();
         public string TextSize = "Normal";
         public string Dock = "Bottom";       // Top, Bottom or Free
+        public string Fold = "Right";        // the side the ribbon folds to: Left or Right
+        public bool Folded;
         public bool ReserveSpace = true;     // Top and Bottom only: maximised windows stop at the ribbon
         public int Left = 100, Top = 100, Width = 720;
         public int Speed = 70;               // pixels per second
@@ -559,6 +570,8 @@ namespace RibbonFeed
                 if (d.TryGetValue("feeds", out v) && v is object[]) s.Feeds = Feed.Merge((object[])v);
                 if (d.TryGetValue("textSize", out v) && v is string) s.TextSize = (string)v;
                 if (d.TryGetValue("dock", out v) && v is string) s.Dock = (string)v;
+                if (d.TryGetValue("fold", out v) && v is string) s.Fold = (string)v == "Left" ? "Left" : "Right";
+                if (d.TryGetValue("folded", out v) && v is bool) s.Folded = (bool)v;
                 if (d.TryGetValue("reserveSpace", out v) && v is bool) s.ReserveSpace = (bool)v;
                 if (d.TryGetValue("theme", out v) && v is string) s.Theme = (string)v == "Launchwick" ? "Default" : (string)v;
                 s.Left = Int(d, "left", s.Left);
@@ -587,6 +600,8 @@ namespace RibbonFeed
                 d["feeds"] = Feeds.Select(f => f.ToData()).ToList();
                 d["textSize"] = TextSize;
                 d["dock"] = Dock;
+                d["fold"] = Fold;
+                d["folded"] = Folded;
                 d["reserveSpace"] = ReserveSpace;
                 d["left"] = Left;
                 d["top"] = Top;
@@ -919,17 +934,26 @@ namespace RibbonFeed
         double lastTick;
         readonly System.Windows.Forms.Timer frame = new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer refresh = new System.Windows.Forms.Timer();
+        bool fullScreen;
         readonly uint appBarMessage = Native.RegisterWindowMessage("RibbonFeedAppBar");
         Point pressAt;
         bool pressed;
         ContextMenuStrip menu;
         ToolStripMenuItem pauseItem, feedsItem;
         Emblem mark;
+        Label title;
         FlowLayoutPanel tools;
-        Button settingsButton, closeButton;
+        Button settingsButton, foldButton, closeButton;
 
         int Gap { get { return Look.S(36); } }
+        // Folded, the tab keeps one size at every text size, shared with a collapsed LaunchWick
+        int FoldedHeight { get { return Look.S(32); } }
         int RibbonHeight { get { return Math.Max(Look.S(32), TextRenderer.MeasureText("Ag", Look.Headline).Height + Look.S(10)); } }
+        // Docked and unfolded, the ribbon has an edge line toward the screen; folded or Free, it is a rounded window
+        bool EdgeLine { get { return !state.Folded && state.Dock != "Free"; } }
+        int LineTop { get { return EdgeLine && state.Dock == "Bottom" ? 1 : 0; } }
+        int Inner { get { return EdgeLine ? Height - 1 : Height; } }
+
         int LaneLeft { get { return mark == null ? Look.S(10) : mark.Right + Look.S(10); } }
         int LaneRight { get { return tools == null ? Width : tools.Left - Look.S(6); } }
 
@@ -983,13 +1007,21 @@ namespace RibbonFeed
 
             settingsButton = UI.IconButton(Glyph.Settings, "Settings: feeds, position, text size and theme");
             settingsButton.Click += delegate { ShowSettings(); };
+            foldButton = UI.IconButton(FoldGlyph, FoldTip);
+            foldButton.Click += delegate { SetFolded(!state.Folded); };
             closeButton = UI.IconButton(Glyph.Close, "Close RibbonFeed");
             closeButton.FlatAppearance.MouseOverBackColor = Look.CloseHover;
             closeButton.Click += delegate { Close(); };
             tools = UI.Strip(FlowDirection.LeftToRight);
-            tools.Controls.AddRange(new Control[] { settingsButton, closeButton });
+            tools.Controls.AddRange(new Control[] { settingsButton, foldButton, closeButton });
+
+            // Folded, the tab reads like LaunchWick's collapsed header: mark, name, then the buttons
+            title = UI.Text(Program.Name, Look.Bold, Look.Ink);
+            title.Visible = state.Folded;
+            title.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) DragRibbon(); };
 
             Controls.Add(mark);
+            Controls.Add(title);
             Controls.Add(tools);
 
             menu = UI.Menu();
@@ -1008,6 +1040,7 @@ namespace RibbonFeed
             menu.Items.Add(feedsItem);
             menu.Opening += delegate { FillFeedsMenu(); };
             menu.Items.Add("Settings", null, delegate { ShowSettings(); });
+            menu.Items.Add(state.Folded ? "Unfold" : "Fold", null, delegate { SetFolded(!state.Folded); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Close RibbonFeed", null, delegate { Close(); });
             ContextMenuStrip = menu;
@@ -1021,19 +1054,57 @@ namespace RibbonFeed
         void ArrangeChrome()
         {
             if (mark == null) return;
-            int top = state.Dock == "Bottom" ? 1 : 0, h = Height - 1;
+            if (state.Folded)
+            {
+                // The same padding and button size as LaunchWick's panel: 16 on the left, 14 on the right, 30 by 26 buttons
+                mark.Size = new Size(Look.S(20), Look.S(20));
+                mark.Location = new Point(Look.S(16), (Height - mark.Height) / 2);
+                title.Location = new Point(mark.Right + Look.S(3), (Height - title.PreferredHeight) / 2);
+                foreach (Button b in new[] { settingsButton, foldButton, closeButton })
+                {
+                    b.Size = new Size(Look.S(30), Look.S(26));
+                    b.Margin = Look.P(1, 0, 1, 0);
+                }
+                tools.BackColor = Look.Paper;
+                tools.PerformLayout();
+                tools.Location = new Point(Width - tools.PreferredSize.Width - Look.S(14), (Height - tools.PreferredSize.Height) / 2);
+                Invalidate();
+                return;
+            }
+            int top = LineTop, h = Inner;
             int side = Math.Max(Look.S(16), h - Look.S(10));
             mark.Size = new Size(side, side);
             mark.Location = new Point(Look.S(10), top + (h - side) / 2);
-            foreach (Button b in new[] { settingsButton, closeButton })
+            // In a rounded window the buttons keep clear of the curved corners
+            int inset = EdgeLine ? 0 : Look.S(4), bh = h - 2 * inset;
+            foreach (Button b in new[] { settingsButton, foldButton, closeButton })
             {
-                b.Size = new Size(Math.Max(Look.S(34), h), h);
+                b.Size = new Size(Math.Max(Look.S(34), bh), bh);
                 b.Margin = Padding.Empty;
             }
             tools.BackColor = Look.Paper;
             tools.PerformLayout();
-            tools.Location = new Point(Width - tools.PreferredSize.Width, top);
+            tools.Location = new Point(Width - tools.PreferredSize.Width - inset, top + inset);
             Invalidate();
+        }
+
+        // Folded, the ribbon keeps only its mark and buttons, as a small tab at the chosen side, like LaunchWick with its buttons hidden.
+        // The arrow points the way the ribbon will go.
+        string FoldGlyph { get { return state.Folded ? (state.Fold == "Left" ? Glyph.Right : Glyph.Left) : (state.Fold == "Left" ? Glyph.Left : Glyph.Right); } }
+        string FoldTip { get { return state.Folded ? "Unfold the ribbon" : "Fold the ribbon to the " + state.Fold.ToLowerInvariant(); } }
+
+        void SetFolded(bool folded)
+        {
+            state.Folded = folded;
+            state.Save();
+            BuildChrome();
+            Place();
+        }
+
+        int FoldedWidth
+        {
+            // The same width as a collapsed LaunchWick, so the two desktop apps line up
+            get { return Look.S(280); }
         }
 
         protected override void OnResize(EventArgs e)
@@ -1068,7 +1139,13 @@ namespace RibbonFeed
 
         protected override void WndProc(ref Message m)
         {
-            if (appBar && m.Msg == (int)appBarMessage && (int)m.WParam == Native.PosChanged) Place();
+            if (appBar && m.Msg == (int)appBarMessage)
+            {
+                if ((int)m.WParam == Native.PosChanged) Place();
+                // Windows tells app bars when a full-screen app opens or closes; the taskbar hides then,
+                // so the folded tab rounds all four corners instead of sitting on an edge that is gone
+                else if ((int)m.WParam == Native.FullScreenApp) { fullScreen = m.LParam != IntPtr.Zero; ShapeWindow(); }
+            }
             base.WndProc(ref m);
         }
 
@@ -1076,8 +1153,72 @@ namespace RibbonFeed
 
         void Place()
         {
+            PlaceWindow();
+            ShapeWindow();
+        }
+
+        // Docked and folded, the tab sits on the strip's edge like a tab on the taskbar:
+        // rounded on the side away from the screen edge, square against it. Free, Windows rounds all four corners.
+        void ShapeWindow()
+        {
+            bool tab = state.Folded && state.Dock != "Free" && !fullScreen;
+            Native.Corners(Handle, state.Dock == "Free" || (state.Folded && fullScreen));
+            if (!tab) { Region = null; return; }
+            int d = Look.S(16);
+            System.Drawing.Drawing2D.GraphicsPath path = TabPath(Width, Height, d);
+            Region = new Region(path);
+            Invalidate();
+        }
+
+        System.Drawing.Drawing2D.GraphicsPath TabPath(int w, int h, int d)
+        {
+            System.Drawing.Drawing2D.GraphicsPath p = new System.Drawing.Drawing2D.GraphicsPath();
+            if (state.Dock == "Bottom")
+            {
+                p.AddLine(0, h, 0, d / 2);
+                p.AddArc(0, 0, d, d, 180, 90);
+                p.AddArc(w - d, 0, d, d, 270, 90);
+                p.AddLine(w, d / 2, w, h);
+            }
+            else
+            {
+                p.AddLine(w, 0, w, h - d / 2);
+                p.AddArc(w - d, h - d, d, d, 0, 90);
+                p.AddArc(0, h - d, d, d, 90, 90);
+                p.AddLine(0, h - d / 2, 0, 0);
+            }
+            p.CloseFigure();
+            return p;
+        }
+
+        void PlaceWindow()
+        {
             Rectangle screen = Screen.FromPoint(new Point(state.Left + 10, state.Top + 10)).Bounds;
             Height = RibbonHeight;
+
+            if (state.Folded)
+            {
+                int w = FoldedWidth, m = Look.S(16), h = FoldedHeight;
+                if (state.Dock != "Free" && state.ReserveSpace)
+                {
+                    // Folded, the ribbon keeps its strip, so other windows and panels still stop above or below it;
+                    // the tab sits in the strip with the same 16 pixel margin LaunchWick keeps from the screen corner
+                    uint side = state.Dock == "Top" ? Native.EdgeTop : Native.EdgeBottom;
+                    if (!appBar) { Native.AppBarAdd(Handle, appBarMessage); appBar = true; }
+                    Rectangle strip = Native.AppBarPlace(Handle, side, screen, h);
+                    Bounds = new Rectangle(state.Fold == "Left" ? strip.Left + m : strip.Right - w - m, strip.Top, w, strip.Height);
+                }
+                else
+                {
+                    LeaveAppBar();
+                    Rectangle work = Screen.FromPoint(new Point(state.Left + 10, state.Top + 10)).WorkingArea;
+                    int x = state.Dock == "Free" ? state.Left : state.Fold == "Left" ? work.Left + m : work.Right - w - m;
+                    int y = state.Dock == "Top" ? work.Top : state.Dock == "Bottom" ? work.Bottom - h : state.Top;
+                    Bounds = new Rectangle(x, y, w, h);
+                }
+                ArrangeChrome();
+                return;
+            }
 
             if (state.Dock == "Free")
             {
@@ -1107,6 +1248,7 @@ namespace RibbonFeed
             if (!appBar) return;
             Native.AppBarRemove(Handle);
             appBar = false;
+            fullScreen = false;
         }
 
         // ---- feeds ----
@@ -1183,7 +1325,7 @@ namespace RibbonFeed
             double now = clock.Elapsed.TotalSeconds;
             double dt = Math.Min(0.1, now - lastTick);
             lastTick = now;
-            if (paused || hovering || headlines.Count == 0) return;
+            if (paused || hovering || state.Folded || headlines.Count == 0) return;
 
             int total = headlines.Sum(h => ItemWidth(h));
             offset -= (float)(state.Speed * dt);
@@ -1195,12 +1337,25 @@ namespace RibbonFeed
         {
             Graphics g = e.Graphics;
             g.Clear(Look.Paper);
-            using (Pen line = new Pen(Look.Line))
-            {
-                int y = state.Dock == "Bottom" ? 0 : Height - 1;
-                g.DrawLine(line, 0, y, Width, y);
-            }
+            if (EdgeLine)
+                using (Pen line = new Pen(Look.Line))
+                {
+                    int y = state.Dock == "Bottom" ? 0 : Height - 1;
+                    g.DrawLine(line, 0, y, Width, y);
+                }
 
+            if (state.Folded)
+            {
+                // The tab draws its own thin border, since its shape is its own
+                if (state.Dock != "Free" && !fullScreen)
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    using (System.Drawing.Drawing2D.GraphicsPath edge = TabPath(Width - 1, Height - 1, Look.S(16)))
+                    using (Pen pen = new Pen(Look.Line))
+                        g.DrawPath(pen, edge);
+                }
+                return;
+            }
             Rectangle lane = new Rectangle(LaneLeft, 0, Math.Max(0, LaneRight - LaneLeft), Height);
             g.IntersectClip(lane);
             if (message != null)
@@ -1226,7 +1381,7 @@ namespace RibbonFeed
             g.ResetClip();
 
             // The strips behind the mark and the buttons stay plain, whatever the lane drew
-            int edgeTop = state.Dock == "Bottom" ? 1 : 0, inner = Height - 1;
+            int edgeTop = LineTop, inner = Inner;
             using (SolidBrush paper = new SolidBrush(Look.Paper))
             {
                 g.FillRectangle(paper, 0, edgeTop, LaneLeft, inner);
@@ -1299,7 +1454,7 @@ namespace RibbonFeed
         void DragRibbon()
         {
             LeaveAppBar();
-            if (state.Dock != "Free") Width = Math.Max(Look.S(320), state.Width);
+            if (state.Dock != "Free" && !state.Folded) Width = Math.Max(Look.S(320), state.Width);
             Native.Drag(this);
 
             Rectangle area = Screen.FromControl(this).WorkingArea;
@@ -1308,7 +1463,9 @@ namespace RibbonFeed
             state.Top = Top;
             if (Top - area.Top < snap) state.Dock = "Top";
             else if (area.Bottom - Bottom < snap) state.Dock = "Bottom";
-            else { state.Dock = "Free"; state.Width = Width; }
+            else { state.Dock = "Free"; if (!state.Folded) state.Width = Width; }
+            // A folded tab sits at the side of the screen it was dropped on
+            if (state.Folded && state.Dock != "Free") state.Fold = Left + Width / 2 < area.Left + area.Width / 2 ? "Left" : "Right";
             state.Save();
             Place();
         }
@@ -1403,7 +1560,7 @@ namespace RibbonFeed
 
             // Right: the ribbon itself
             rightCol.Controls.Add(Heading("Position", true));
-            dock = Combo(new[] { "Top", "Bottom", "Free" }, s.Dock);
+            dock = Combo(Positions, PositionName(s));
             rightCol.Controls.Add(dock);
             reserve = Check("Keep other windows clear of it (Top and Bottom)", s.ReserveSpace);
             rightCol.Controls.Add(reserve);
@@ -1454,6 +1611,15 @@ namespace RibbonFeed
             footer.Controls.Add(actions, 1, 0);
             Body.Controls.Add(footer);
             CancelButton = cancel;
+        }
+
+        // Where the ribbon sits, and the side its arrow folds it to
+        static readonly string[] Positions = { "Top, folds to the left", "Top, folds to the right", "Bottom, folds to the left", "Bottom, folds to the right", "Free, folds in place" };
+
+        static string PositionName(State s)
+        {
+            if (s.Dock == "Free") return Positions[4];
+            return s.Dock + ", folds to the " + s.Fold.ToLowerInvariant();
         }
 
         void FillList()
@@ -1507,7 +1673,9 @@ namespace RibbonFeed
         void Apply()
         {
             state.Feeds = feeds;
-            state.Dock = (string)dock.SelectedItem;
+            string position = (string)dock.SelectedItem;
+            state.Dock = position.StartsWith("Top") ? "Top" : position.StartsWith("Bottom") ? "Bottom" : "Free";
+            state.Fold = position.EndsWith("left") ? "Left" : "Right";
             state.TextSize = (string)size.SelectedItem;
             state.Theme = (string)theme.SelectedItem;
             state.Speed = (int)speed.Value;
