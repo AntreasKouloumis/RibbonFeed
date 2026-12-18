@@ -1,0 +1,4 @@
+# Built by build.bat; releases carry the exe
+*.exe
+*.pdb
+Controls/

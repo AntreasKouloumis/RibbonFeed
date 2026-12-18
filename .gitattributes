@@ -1,0 +1,5 @@
+# LF in the repo and in every checkout, except bats, which Windows needs with CRLF
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ico binary
+*.png binary

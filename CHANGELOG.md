@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0
+
+First public release.
+
+- A slim always-on-top ribbon that scrolls headlines from right to left, in italics, each led by its feed's name.
+- Docks to the top or bottom of the screen and keeps maximised windows clear of it, or stays Free wherever you drag it.
+- Four standard feeds: general, tech, crypto and investment news. Add your own, and hide any feed without removing it.
+- Click a headline to open it; hover to pause.
+- Five text sizes, the seven LaunchWick themes, Start with Windows.
+- Installs itself for the current user, with a Start Menu entry and an uninstaller in Settings > Apps. Running a newer exe updates it.
