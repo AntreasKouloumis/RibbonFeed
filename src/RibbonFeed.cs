@@ -441,31 +441,22 @@ namespace RibbonFeed
             }
         }
 
-        // The RibbonFeed mark: a waving ribbon with headlines running along it
+        // The RibbonFeed mark: a waving ribbon
         public static void DrawRibbon(Graphics g, Rectangle r, Color band, Color text)
         {
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             float S = Math.Min(r.Width, r.Height), x0 = r.X + (r.Width - S) / 2, y0 = r.Y + (r.Height - S) / 2;
             Func<float, PointF> mid = t => new PointF(x0 + (0.16f + 0.68f * t) * S, y0 + (0.5f - 0.09f * (float)Math.Sin(2 * Math.PI * t)) * S);
             const int n = 48;
+            // One shape in one colour, the same ribbon as the app icon
             PointF[] shape = new PointF[2 * (n + 1)];
             for (int i = 0; i <= n; i++)
             {
                 PointF p = mid(i / (float)n);
-                shape[i] = new PointF(p.X, p.Y - 0.1f * S);
-                shape[2 * n + 1 - i] = new PointF(p.X, p.Y + 0.1f * S);
+                shape[i] = new PointF(p.X, p.Y - 0.13f * S);
+                shape[2 * n + 1 - i] = new PointF(p.X, p.Y + 0.13f * S);
             }
             using (SolidBrush b = new SolidBrush(band)) g.FillPolygon(b, shape);
-            using (Pen pen = new Pen(text, Math.Max(1.5f, S * 0.05f)))
-            {
-                pen.StartCap = pen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
-                foreach (float c in new[] { 0.27f, 0.5f, 0.73f })
-                {
-                    PointF[] dash = new PointF[9];
-                    for (int i = 0; i < 9; i++) dash[i] = mid(c - 0.07f + 0.14f * i / 8f);
-                    g.DrawLines(pen, dash);
-                }
-            }
         }
     }
 
