@@ -1,0 +1,48 @@
+name: Release
+
+# Publishes RibbonFeed.exe as a GitHub release whenever the version in the source changes.
+# Ordinary commits build nothing new: the release for the current version already exists.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: v
+        shell: pwsh
+        run: |
+          $m = Select-String -Path src/RibbonFeed.cs -Pattern 'const string Version = "([0-9.]+)"'
+          $v = $m.Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+          gh release view "v$v" *> $null
+          if ($LASTEXITCODE -eq 0) { "exists=true" >> $env:GITHUB_OUTPUT; "v$v is already released" }
+          else { "exists=false" >> $env:GITHUB_OUTPUT; "v$v is new, building it" }
+          exit 0
+
+      - name: Build
+        if: steps.v.outputs.exists == 'false'
+        shell: cmd
+        run: build.bat ci
+
+      - name: Publish
+        if: steps.v.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.v.outputs.version }}"
+          # The release notes are this version's section of the changelog
+          $log = Get-Content CHANGELOG.md -Raw
+          $m = [regex]::Match($log, '(?ms)^## ' + [regex]::Escape($v) + '\s*$(.*?)(?=^## |\z)')
+          $notes = if ($m.Success) { $m.Groups[1].Value.Trim() } else { "RibbonFeed $v" }
+          Set-Content -Path notes.md -Value $notes -Encoding utf8
+          gh release create "v$v" RibbonFeed.exe --title "RibbonFeed $v" --notes-file notes.md --target $env:GITHUB_SHA
