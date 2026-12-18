@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- A simpler icon: one ribbon in one colour.
+
 ## 0.1.0
 
 First public release.

@@ -359,7 +359,7 @@ namespace RibbonFeed
 
     static class Brand
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
         public const string Author = "Antreas Kouloumis";
         public const string Site = "https://www.antreaskouloumis.com";
 
