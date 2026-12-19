@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- Folded, the tab shows only unfold and close, and is just as wide as its name and those two buttons.
+- Bar button tooltips match LaunchWick: Settings, Fold, Unfold, Close RibbonFeed.
+
 ## 0.2.1
 
 - New app icon: the RibbonFeed bookmark, on the ribbon, the exe and the Start Menu.

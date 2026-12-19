@@ -359,7 +359,7 @@ namespace RibbonFeed
 
     static class Brand
     {
-        public const string Version = "0.2.1";
+        public const string Version = "0.2.2";
         public const string Author = "Antreas Kouloumis";
         public const string Site = "https://www.antreaskouloumis.com";
 
@@ -1028,7 +1028,8 @@ namespace RibbonFeed
             mark.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) DragRibbon(); };
             UI.Tips.SetToolTip(mark, "Drag to move the ribbon");
 
-            settingsButton = UI.IconButton(Glyph.Settings, "Settings: feeds, position, text size and theme");
+            settingsButton = UI.IconButton(Glyph.Settings, "Settings");
+            settingsButton.Visible = !state.Folded;
             settingsButton.Click += delegate { ShowSettings(); };
             foldButton = UI.IconButton(FoldGlyph, FoldTip);
             foldButton.Click += delegate { SetFolded(!state.Folded); };
@@ -1114,7 +1115,7 @@ namespace RibbonFeed
         // Folded, the ribbon keeps only its mark and buttons, as a small tab at the chosen side, like LaunchWick with its buttons hidden.
         // The arrow points the way the ribbon will go.
         string FoldGlyph { get { return state.Folded ? (state.Fold == "Left" ? Glyph.Right : Glyph.Left) : (state.Fold == "Left" ? Glyph.Left : Glyph.Right); } }
-        string FoldTip { get { return state.Folded ? "Unfold the ribbon" : "Fold the ribbon to the " + state.Fold.ToLowerInvariant(); } }
+        string FoldTip { get { return state.Folded ? "Unfold" : "Fold"; } }
 
         void SetFolded(bool folded)
         {
@@ -1124,10 +1125,14 @@ namespace RibbonFeed
             Place();
         }
 
+        // Folded, the tab is just as wide as its mark, name, unfold and close buttons, with LaunchWick's padding
         int FoldedWidth
         {
-            // The same width as a collapsed LaunchWick, so the two desktop apps line up
-            get { return Look.S(280); }
+            get
+            {
+                int name = TextRenderer.MeasureText(Program.Name, Look.Bold).Width;
+                return Look.S(16 + 20 + 3) + name + Look.S(8) + 2 * Look.S(32) + Look.S(14);
+            }
         }
 
         protected override void OnResize(EventArgs e)
