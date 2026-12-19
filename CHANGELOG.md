@@ -2,7 +2,7 @@
 
 ## 0.2.2
 
-- Folded, the tab shows only unfold and close, and is just as wide as its name and those two buttons.
+- Folded, the tab shows only unfold and close, 200 px wide, the same width as a folded LaunchWick.
 - Bar button tooltips match LaunchWick: Settings, Fold, Unfold, Close RibbonFeed.
 
 ## 0.2.1

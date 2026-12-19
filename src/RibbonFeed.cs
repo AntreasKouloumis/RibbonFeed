@@ -1125,14 +1125,10 @@ namespace RibbonFeed
             Place();
         }
 
-        // Folded, the tab is just as wide as its mark, name, unfold and close buttons, with LaunchWick's padding
+        // Folded size shared by the OpusGrade desktop apps: mark, name, unfold and close come to about 190, rounded up to 200
         int FoldedWidth
         {
-            get
-            {
-                int name = TextRenderer.MeasureText(Program.Name, Look.Bold).Width;
-                return Look.S(16 + 20 + 3) + name + Look.S(8) + 2 * Look.S(32) + Look.S(14);
-            }
+            get { return Look.S(200); }
         }
 
         protected override void OnResize(EventArgs e)
