@@ -359,7 +359,7 @@ namespace RibbonFeed
 
     static class Brand
     {
-        public const string Version = "0.2.0";
+        public const string Version = "0.2.1";
         public const string Author = "Antreas Kouloumis";
         public const string Site = "https://www.antreaskouloumis.com";
 
@@ -441,11 +441,43 @@ namespace RibbonFeed
             }
         }
 
-        // The RibbonFeed mark: a waving ribbon
+        // The app icon, built into the exe from assets/icon.png
+        static Image appIcon;
+        static bool appIconTried;
+        public static Image AppIcon
+        {
+            get
+            {
+                if (!appIconTried)
+                {
+                    appIconTried = true;
+                    try
+                    {
+                        using (Stream s = typeof(Brand).Assembly.GetManifestResourceStream("icon.png"))
+                            if (s != null) using (Image i = Image.FromStream(s)) appIcon = new Bitmap(i);
+                    }
+                    catch { appIcon = null; }
+                }
+                return appIcon;
+            }
+        }
+
+        static bool DrawAppIcon(Graphics g, float x0, float y0, float S)
+        {
+            Image i = AppIcon;
+            if (i == null) return false;
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+            g.DrawImage(i, x0, y0, S, S);
+            return true;
+        }
+
+        // The RibbonFeed icon, or the drawn ribbon when the icon is missing
         public static void DrawRibbon(Graphics g, Rectangle r, Color band, Color text)
         {
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             float S = Math.Min(r.Width, r.Height), x0 = r.X + (r.Width - S) / 2, y0 = r.Y + (r.Height - S) / 2;
+            if (DrawAppIcon(g, x0, y0, S)) return;
             Func<float, PointF> mid = t => new PointF(x0 + (0.16f + 0.68f * t) * S, y0 + (0.5f - 0.09f * (float)Math.Sin(2 * Math.PI * t)) * S);
             const int n = 48;
             // One shape in one colour, the same ribbon as the app icon

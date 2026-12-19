@@ -20,7 +20,7 @@ if not defined CI_BUILD (
   timeout /t 2 /nobreak >nul
   taskkill /im RibbonFeed.exe /f >nul 2>&1
 )
-"%CSC%" /nologo /target:winexe /optimize+ /win32icon:assets\RibbonFeed.ico /out:RibbonFeed.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Core.dll src\RibbonFeed.cs
+"%CSC%" /nologo /target:winexe /optimize+ /win32icon:assets\RibbonFeed.ico /resource:assets\icon.png,icon.png /out:RibbonFeed.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.Core.dll src\RibbonFeed.cs
 if errorlevel 1 (
   echo.
   echo The build failed, see the messages above.

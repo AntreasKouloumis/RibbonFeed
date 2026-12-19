@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- New app icon: the RibbonFeed bookmark, on the ribbon, the exe and the Start Menu.
+
 ## 0.2.0
 
 - A simpler icon: one ribbon in one colour.
