@@ -552,7 +552,13 @@ namespace RibbonFeed
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnDropDownClosed(EventArgs e) { Invalidate(); base.OnDropDownClosed(e); }
+        // While the list is open, Windows reports the row under the pointer as the selected one; the choice is what it was before
+        bool open;
+        int chosen = -1;
+        int Current { get { return open ? chosen : SelectedIndex; } }
+
+        protected override void OnDropDown(EventArgs e) { chosen = SelectedIndex; open = true; base.OnDropDown(e); }
+        protected override void OnDropDownClosed(EventArgs e) { open = false; Invalidate(); base.OnDropDownClosed(e); }
         protected override void OnSelectedIndexChanged(EventArgs e) { Invalidate(); base.OnSelectedIndexChanged(e); }
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
@@ -578,7 +584,8 @@ namespace RibbonFeed
             e.Graphics.Clear(under);
             Color fill = Draw.Mix(Draw.FieldOn(Parent), Look.Ink, hover ? 0.06f : 0f);
             Draw.Box(e.Graphics, ClientRectangle, 5, fill, Focused && ShowFocusCues ? Look.Accent : Look.Line);
-            string text = SelectedIndex >= 0 ? GetItemText(Items[SelectedIndex]) : "";
+            int at = Current;
+            string text = at >= 0 && at < Items.Count ? GetItemText(Items[at]) : "";
             Draw.Label(e.Graphics, text, Font, new Rectangle(Look.S(8), 0, Width - Look.S(32), Height), Look.Ink, TextFormatFlags.EndEllipsis);
             Draw.Label(e.Graphics, "\uE70D", Look.IconSmall, new Rectangle(Width - Look.S(26), 0, Look.S(20), Height), Look.Muted, TextFormatFlags.HorizontalCenter);
         }
@@ -586,7 +593,7 @@ namespace RibbonFeed
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
             if (e.Index < 0) return;
-            SoftList.Row(e, GetItemText(Items[e.Index]), Font, Look.Paper2, e.Index == SelectedIndex);
+            SoftList.Row(e, GetItemText(Items[e.Index]), Font, Look.Paper2, e.Index == Current);
         }
 
         protected override void WndProc(ref Message m)
@@ -914,7 +921,7 @@ namespace RibbonFeed
 
     static class Brand
     {
-        public const string Version = "0.2.4";
+        public const string Version = "0.2.5";
         public const string Author = "Antreas Kouloumis";
         public const string Site = "https://www.antreaskouloumis.com";
 

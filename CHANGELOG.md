@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Dropdowns mark only the chosen item. Pointing at another item no longer moves the mark to it.
+
 ## 0.2.4
 
 - Folded, the tab is rounded on all corners, the same size and shape as a folded LaunchWick.
