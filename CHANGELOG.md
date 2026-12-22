@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- Folded, the tab no longer reserves a strip, so other windows keep their full screen area.
+- Settings and messages look like Windows 11: pages, cards, switches, rounded fields and a title in line with the content.
+
 ## 0.2.2
 
 - Folded, the tab shows only unfold and close, 200 px wide, the same width as a folded LaunchWick.
