@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4
+
+- Folded, the tab is rounded on all corners, the same size and shape as a folded LaunchWick.
+- Starting a downloaded or built copy that is already installed opens it instead of offering an update.
+- Every window shows the app icon in its top left corner.
+
 ## 0.2.3
 
 - Folded, the tab no longer reserves a strip, so other windows keep their full screen area.

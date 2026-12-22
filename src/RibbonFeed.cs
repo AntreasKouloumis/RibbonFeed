@@ -41,7 +41,7 @@ namespace RibbonFeed
             Application.SetCompatibleTextRenderingDefault(false);
 
             if (args.Contains("--quit")) { Installer.CloseRunning(); return; }
-            if (args.Contains("--uninstall")) { State u = State.Load(); Look.Load(u.Theme, u.TextSize); Installer.Uninstall(); return; }
+            if (args.Contains("--uninstall")) { State u = State.Load(); Look.Load(u.Theme, u.TextSize); UI.Tips = new ToolTip(); Installer.Uninstall(); return; }
 
             // Run from anywhere but its install folder, the exe installs or updates itself
             if (!Installer.IsInstalledCopy && !args.Contains("--portable"))
@@ -49,10 +49,17 @@ namespace RibbonFeed
                 State s = State.Load();
                 Look.Load(s.Theme, s.TextSize);
                 UI.Tips = new ToolTip();
+                // Nothing new: open the installed copy, or say so when it is already open
+                if (Installer.UpToDate)
+                {
+                    if (Process.GetProcessesByName(Name).Length > 1) UI.Say(null, Name + " " + Brand.Version + " is already up to date.");
+                    else Process.Start(Installer.Exe);
+                    return;
+                }
                 InstallDialog d = new InstallDialog(Installer.IsInstalled);
                 if (d.ShowDialog() != DialogResult.OK) return;
                 try { Installer.Install(d.StartWithWindows); }
-                catch (Exception e) { MessageBox.Show("RibbonFeed was not installed: " + e.Message, Name); return; }
+                catch (Exception e) { UI.Say(null, "RibbonFeed was not installed: " + e.Message); return; }
                 Process.Start(Installer.Exe);
                 return;
             }
@@ -111,7 +118,6 @@ namespace RibbonFeed
         const uint AbmNew = 0, AbmRemove = 1, AbmQueryPos = 2, AbmSetPos = 3;
         public const uint EdgeTop = 1, EdgeBottom = 3;
         public const int PosChanged = 1;
-        public const int FullScreenApp = 2;
 
         public static void DpiAware() { try { SetProcessDPIAware(); } catch { } }
 
@@ -362,9 +368,9 @@ namespace RibbonFeed
         }
 
         // Asks before something happens; the button says what it does
-        public static bool Ask(IWin32Window owner, string text, string yes, bool danger)
+        public static bool Ask(IWin32Window owner, string text, string yes, bool danger, string no = "Cancel")
         {
-            using (MessageDialog d = new MessageDialog(text, yes, danger)) return d.ShowDialog(owner) == DialogResult.OK;
+            using (MessageDialog d = new MessageDialog(text, yes, danger, no)) return d.ShowDialog(owner) == DialogResult.OK;
         }
     }
 
@@ -885,7 +891,7 @@ namespace RibbonFeed
     // What Windows' message box says, in the look of the other dialogs
     class MessageDialog : Dialog
     {
-        public MessageDialog(string text, string yes, bool danger) : base(Program.Name)
+        public MessageDialog(string text, string yes, bool danger, string no = "Cancel") : base(Program.Name)
         {
             Label l = UI.Text(text, Look.Body, Look.Ink);
             l.MaximumSize = new Size(Look.S(380), 0);
@@ -895,7 +901,7 @@ namespace RibbonFeed
             if (danger) { ok.ForeColor = Look.Danger; ok.FlatAppearance.BorderColor = Look.Danger; }
             ok.DialogResult = DialogResult.OK;
             if (yes == null) { Body.Controls.Add(Buttons(ok)); AcceptButton = ok; CancelButton = ok; return; }
-            Button cancel = UI.TextButton("Cancel", false);
+            Button cancel = UI.TextButton(no, false);
             cancel.DialogResult = DialogResult.Cancel;
             Body.Controls.Add(Buttons(ok, cancel));
             CancelButton = cancel;
@@ -908,7 +914,7 @@ namespace RibbonFeed
 
     static class Brand
     {
-        public const string Version = "0.2.3";
+        public const string Version = "0.2.4";
         public const string Author = "Antreas Kouloumis";
         public const string Site = "https://www.antreaskouloumis.com";
 
@@ -1108,6 +1114,11 @@ namespace RibbonFeed
             MouseEventHandler drag = (s, e) => { if (e.Button == MouseButtons.Left) Native.Drag(this); };
             MouseDown += drag;
             heading.MouseDown += drag;
+            Emblem mark = new Emblem(true, 24);
+            mark.Location = new Point(Look.S(24), heading.Top + (heading.PreferredHeight - mark.Height) / 2);
+            mark.MouseDown += drag;
+            Controls.Add(mark);
+            heading.Left = mark.Right + Look.S(5);
         }
 
         // As large as the content and the title need, with the same space on every side
@@ -1115,7 +1126,7 @@ namespace RibbonFeed
         {
             if (shut == null) return base.GetPreferredSize(proposed); // still being built
             Size b = Body.GetPreferredSize(Size.Empty);
-            int width = Math.Max(b.Width, heading.PreferredWidth + Look.S(48));
+            int width = Math.Max(b.Width, heading.Left + heading.PreferredWidth + Look.S(24));
             return new Size(width + Look.S(48), Body.Top + b.Height + Look.S(24));
         }
 
@@ -1329,6 +1340,16 @@ namespace RibbonFeed
 
         public static bool IsInstalled { get { return File.Exists(Exe); } }
 
+        // True when this exe is the very one that is installed, so there is nothing to update
+        public static bool UpToDate
+        {
+            get
+            {
+                try { return IsInstalled && new FileInfo(Exe).Length == new FileInfo(Application.ExecutablePath).Length && File.ReadAllBytes(Exe).SequenceEqual(File.ReadAllBytes(Application.ExecutablePath)); }
+                catch { return false; }
+            }
+        }
+
         // Copies this exe into the user's programs folder and registers it like any installed app
         public static void Install(bool startup)
         {
@@ -1355,8 +1376,8 @@ namespace RibbonFeed
 
         public static void Uninstall()
         {
-            if (MessageBox.Show("Remove RibbonFeed from this PC?", Program.Name, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-            bool settings = MessageBox.Show("Also delete RibbonFeed's settings (feeds, theme, position)?", Program.Name, MessageBoxButtons.YesNo) == DialogResult.Yes;
+            if (!UI.Ask(null, "Remove RibbonFeed from this PC?", "Remove", true)) return;
+            bool settings = UI.Ask(null, "Also delete RibbonFeed's settings (feeds, theme, position)?", "Delete settings", true, "Keep settings");
             CloseRunning();
             Startup.Set(false, Exe);
             try { File.Delete(Shortcut); } catch { }
@@ -1406,15 +1427,11 @@ namespace RibbonFeed
 
         public InstallDialog(bool update) : base(update ? "Update RibbonFeed" : "Install RibbonFeed")
         {
-            FlowLayoutPanel top = UI.Strip(FlowDirection.LeftToRight);
-            Emblem ribbon = new Emblem(true, 40);
-            ribbon.Margin = Look.P(0, 0, 12, 0);
             FlowLayoutPanel words = UI.Strip(FlowDirection.TopDown);
             Label name = UI.Text("RibbonFeed " + Brand.Version, new Font(Look.Bold.FontFamily, 13f), Look.Ink);
             Label line = UI.Text("Stay in the loop without leaving your work", Look.Body, Look.Muted);
             words.Controls.AddRange(new Control[] { name, line });
-            top.Controls.AddRange(new Control[] { ribbon, words });
-            Body.Controls.Add(top);
+            Body.Controls.Add(words);
 
             startup = new Tick { Text = "Start with Windows", Checked = update ? Startup.IsOn : true, Margin = Look.P(0, 16, 0, 0) };
             Body.Controls.Add(startup);
@@ -1539,12 +1556,11 @@ namespace RibbonFeed
         List<Headline> headlines = new List<Headline>();
         string message = "Loading headlines...";
         float offset;
-        bool paused, hovering, appBar, reserved, refreshing, refreshAgain;
+        bool paused, hovering, appBar, refreshing, refreshAgain;
         readonly Stopwatch clock = Stopwatch.StartNew();
         double lastTick;
         readonly System.Windows.Forms.Timer frame = new System.Windows.Forms.Timer();
         readonly System.Windows.Forms.Timer refresh = new System.Windows.Forms.Timer();
-        bool fullScreen;
         readonly uint appBarMessage = Native.RegisterWindowMessage("RibbonFeedAppBar");
         Point pressAt;
         bool pressed;
@@ -1757,13 +1773,7 @@ namespace RibbonFeed
 
         protected override void WndProc(ref Message m)
         {
-            if (appBar && m.Msg == (int)appBarMessage)
-            {
-                if ((int)m.WParam == Native.PosChanged) Place();
-                // Windows tells app bars when a full-screen app opens or closes; the taskbar hides then,
-                // so the folded tab rounds all four corners instead of sitting on an edge that is gone
-                else if ((int)m.WParam == Native.FullScreenApp) { fullScreen = m.LParam != IntPtr.Zero; ShapeWindow(); }
-            }
+            if (appBar && m.Msg == (int)appBarMessage && (int)m.WParam == Native.PosChanged) Place();
             base.WndProc(ref m);
             // The strip an unfolded ribbon gave back, or a taskbar change, moves the edge the folded tab sits on
             if (m.Msg == 0x1A && (int)m.WParam == 0x2F && state.Folded && state.Dock != "Free") Place();
@@ -1777,39 +1787,8 @@ namespace RibbonFeed
             ShapeWindow();
         }
 
-        // Docked and folded, the tab sits on the strip's edge like a tab on the taskbar:
-        // rounded on the side away from the screen edge, square against it. Free, Windows rounds all four corners.
-        void ShapeWindow()
-        {
-            bool tab = state.Folded && state.Dock != "Free" && !fullScreen;
-            Native.Corners(Handle, state.Dock == "Free" || (state.Folded && fullScreen));
-            if (!tab) { Region = null; return; }
-            int d = Look.S(16);
-            System.Drawing.Drawing2D.GraphicsPath path = TabPath(Width, Height, d);
-            Region = new Region(path);
-            Invalidate();
-        }
-
-        System.Drawing.Drawing2D.GraphicsPath TabPath(int w, int h, int d)
-        {
-            System.Drawing.Drawing2D.GraphicsPath p = new System.Drawing.Drawing2D.GraphicsPath();
-            if (state.Dock == "Bottom")
-            {
-                p.AddLine(0, h, 0, d / 2);
-                p.AddArc(0, 0, d, d, 180, 90);
-                p.AddArc(w - d, 0, d, d, 270, 90);
-                p.AddLine(w, d / 2, w, h);
-            }
-            else
-            {
-                p.AddLine(w, 0, w, h - d / 2);
-                p.AddArc(w - d, h - d, d, d, 0, 90);
-                p.AddArc(0, h - d, d, d, 90, 90);
-                p.AddLine(0, h - d / 2, 0, 0);
-            }
-            p.CloseFigure();
-            return p;
-        }
+        // Folded or Free, Windows rounds all four corners and draws the border, as it does for LaunchWick; docked it is a square bar
+        void ShapeWindow() { Native.Corners(Handle, state.Folded || state.Dock == "Free"); }
 
         void PlaceWindow()
         {
@@ -1820,9 +1799,7 @@ namespace RibbonFeed
             {
                 int w = FoldedWidth, m = Look.S(16), h = FoldedHeight;
                 // Folded, the tab never reserves a strip, so other windows keep their full work area
-                if (reserved || state.Dock == "Free") LeaveAppBar();
-                // Registered without a strip, it still hears about full-screen apps and a moved taskbar
-                if (state.Dock != "Free" && !appBar) { Native.AppBarAdd(Handle, appBarMessage); appBar = true; }
+                LeaveAppBar();
                 Rectangle work = Native.WorkArea(screen);
                 int x = state.Dock == "Free" ? state.Left : state.Fold == "Left" ? work.Left + m : work.Right - w - m;
                 int y = state.Dock == "Top" ? work.Top : state.Dock == "Bottom" ? work.Bottom - h : state.Top;
@@ -1844,7 +1821,6 @@ namespace RibbonFeed
             {
                 if (!appBar) { Native.AppBarAdd(Handle, appBarMessage); appBar = true; }
                 Bounds = Native.AppBarPlace(Handle, edge, screen, RibbonHeight);
-                reserved = true;
             }
             else
             {
@@ -1860,8 +1836,6 @@ namespace RibbonFeed
             if (!appBar) return;
             Native.AppBarRemove(Handle);
             appBar = false;
-            reserved = false;
-            fullScreen = false;
         }
 
         // ---- feeds ----
@@ -1957,18 +1931,7 @@ namespace RibbonFeed
                     g.DrawLine(line, 0, y, Width, y);
                 }
 
-            if (state.Folded)
-            {
-                // The tab draws its own thin border, since its shape is its own
-                if (state.Dock != "Free" && !fullScreen)
-                {
-                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    using (System.Drawing.Drawing2D.GraphicsPath edge = TabPath(Width - 1, Height - 1, Look.S(16)))
-                    using (Pen pen = new Pen(Look.Line))
-                        g.DrawPath(pen, edge);
-                }
-                return;
-            }
+            if (state.Folded) return;
             Rectangle lane = new Rectangle(LaneLeft, 0, Math.Max(0, LaneRight - LaneLeft), Height);
             g.IntersectClip(lane);
             if (message != null)
@@ -2161,7 +2124,7 @@ namespace RibbonFeed
         readonly Stepper speed, minutes, perFeed;
         readonly Tick reserve, startup;
 
-        public SettingsDialog(State s) : base(Program.Name + " settings")
+        public SettingsDialog(State s) : base(Program.Name)
         {
             state = s;
             // Edits go to a copy, so Cancel leaves the feeds as they were
