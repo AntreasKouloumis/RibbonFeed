@@ -48,7 +48,7 @@ Click the gear or right-click the ribbon for:
 
 ## Build from source
 
-RibbonFeed is one C# file. `build.bat` compiles it with the C# compiler that ships with Windows (.NET Framework 4.8), so there is nothing to install. It then starts the new exe, which installs or updates itself.
+RibbonFeed is one C# file. `build.bat` compiles it with the C# compiler that ships with Windows (.NET Framework 4.8), so there is nothing to install. It then starts the new exe, which installs or updates itself. With the .NET SDK, `dotnet publish -c Release -o bin/out` builds the same app from `RibbonFeed.csproj`.
 
 ## Uninstall
 

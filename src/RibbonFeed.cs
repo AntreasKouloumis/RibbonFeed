@@ -921,7 +921,7 @@ namespace RibbonFeed
 
     static class Brand
     {
-        public const string Version = "0.2.5";
+        public const string Version = "0.2.6";
         public const string Author = "Antreas Kouloumis";
         public const string Site = "https://www.antreaskouloumis.com";
 
@@ -1690,18 +1690,16 @@ namespace RibbonFeed
             if (mark == null) return;
             if (state.Folded)
             {
-                // The same padding and button size as LaunchWick's panel: 16 on the left, 14 on the right, 30 by 26 buttons
+                // The same places as in a folded LaunchWick: 16 on the left, 3 on the right, the arrow 24 wide and the X 30
                 mark.Size = new Size(Look.S(20), Look.S(20));
                 mark.Location = new Point(Look.S(16), (Height - mark.Height) / 2);
                 title.Location = new Point(mark.Right + Look.S(3), (Height - title.PreferredHeight) / 2);
-                foreach (Button b in new[] { settingsButton, foldButton, closeButton })
-                {
-                    b.Size = new Size(Look.S(30), Look.S(26));
-                    b.Margin = Look.P(1, 0, 1, 0);
-                }
+                foldButton.Size = new Size(Look.S(24), Look.S(26));
+                closeButton.Size = new Size(Look.S(30), Look.S(26));
+                foldButton.Margin = closeButton.Margin = Padding.Empty;
                 tools.BackColor = Look.Paper;
                 tools.PerformLayout();
-                tools.Location = new Point(Width - tools.PreferredSize.Width - Look.S(14), (Height - tools.PreferredSize.Height) / 2);
+                tools.Location = new Point(Width - tools.PreferredSize.Width - Look.S(3), (Height - tools.PreferredSize.Height) / 2);
                 Invalidate();
                 return;
             }
@@ -1735,7 +1733,7 @@ namespace RibbonFeed
             Place();
         }
 
-        // Folded size shared by the OpusGrade desktop apps: mark, name, unfold and close come to about 190, rounded up to 200
+        // Folded size shared by the OpusGrade desktop apps: mark, name, a number, unfold and close
         int FoldedWidth
         {
             get { return Look.S(200); }

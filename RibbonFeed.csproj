@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>RibbonFeed</AssemblyName>
+    <RootNamespace>RibbonFeed</RootNamespace>
+    <ApplicationIcon>assets\RibbonFeed.ico</ApplicationIcon>
+    <DebugType>none</DebugType>
+    <!-- The same exe as build.bat makes: the version is in the source, and Windows runs it with the same settings -->
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\RibbonFeed.cs" />
+    <EmbeddedResource Include="assets\icon.png" LogicalName="icon.png" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Core" />
+  </ItemGroup>
+</Project>

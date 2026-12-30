@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6
+
+- Folded, the close button sits closer to the edge of the tab, at the same place as in LaunchWick.
+
 ## 0.2.5
 
 - Dropdowns mark only the chosen item. Pointing at another item no longer moves the mark to it.

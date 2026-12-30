@@ -1,4 +1,6 @@
-# Built by build.bat; releases carry the exe
+# Built by build.bat or the .csproj; releases carry the exe
+bin/
+obj/
 *.exe
 *.pdb
 Controls/
